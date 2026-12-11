@@ -1,5 +1,6 @@
 """Checks: the case of equality in Theorem 4(iv) (h_1=0), the lower bound on the norm of the overlap kernel used after
-Proposition 4, and Proposition 5(iii) with coefficients that are fixed in advance.
+Proposition 4, Proposition 5(iii) with coefficients that are fixed in advance, the expectation of the assisted estimator
+for fixed coefficients, and the decline of the implied effects with distance.
 Output: results/check_theory7.txt"""
 import itertools
 from models import *
@@ -25,4 +26,17 @@ for nn in(400,1600):
         for _ in range(4000):
             Dt=(rg.random(n)<P)-P;Y=S.y0+T@(Dt+P);u=Y-T0@Dt;u=u-u.mean();ph=Dt/v*(M.T@u);x.append((T0.sum()/n+ph.mean(),max(ph@ph,ph@(F@ph))**.5/n))
         x=np.array(x);say(f'fixed coefficients, n={n}, s={s}: ATE {T.sum()/n:.3f}, E_s(theta0) {Es:.3f}, tau_s(theta0) {tau:.3f}, mean of the estimator {x[:,0].mean():.3f} (simulation s.e. {x[:,0].std()/4000**.5:.3f}), coverage of tau_s(theta0) {100*(abs(x[:,0]-tau)<=1.959964*x[:,1]).mean():.1f}')
+# expectation of (11) for fixed coefficients, all assignments, unequal probabilities, nonlinear response
+rng=np.random.default_rng(3);n=9;A=np.zeros((n,n))
+for i,j in((0,1),(1,2),(2,3),(3,4),(4,5),(5,6),(6,7),(7,8),(8,0),(0,4),(2,6),(1,5),(1,7)):A[i,j]=A[j,i]=1
+W=A/A.sum(1)[:,None];p=rng.uniform(.2,.8,n);v=p*(1-p);D=np.array(list(itertools.product((0,1),repeat=n)),float);pr=np.prod(np.where(D==1,p,1-p),1);Dt=D-p;Dc=Dt/v;a=rng.normal(size=n);g=rng.uniform(.5,1.5,n);Y=np.zeros_like(D)
+for _ in range(200):Y=a+.7*np.tanh(Y@W.T+.5*D)+g*D
+T=((pr[:,None]*Y).T@Dc)
+for ro,be in((.3,1.),(-.4,2.)):
+    T0=be*np.linalg.inv(np.eye(n)-ro*W);M=np.eye(n)+A;e=Y-Dt@T0.T;Z=Dc@M.T;raw=pr@((Z*e).sum(1))/n+(M*T0).sum()/n;dem=pr@((Z*(e-e.mean(1)[:,None])).sum(1))/n+(M*T0).sum()/n
+    b=-(M.sum(0)*(T-T0).sum(0)).sum()/n**2;say(f'assisted estimator, theta=({ro},{be}): effect {(M*T).sum()/n:.6f}, expectation without regression on x {raw:.6f}, with x=1 {dem:.6f}, difference {dem-raw:.6f}, formula {b:.6f}');assert abs(raw-(M*T).sum()/n)<1e-10 and abs(dem-raw-b)<1e-10
+# row and column sums of |S(rho)| over pairs beyond distance s, contiguity network: geometric decline
+A=counties();W=rownorm(A).toarray();n=len(W);S1=abs(np.linalg.inv(np.eye(n)-.5*W));x=[]
+for s in range(0,7):far=S1*(1-ball(A,s).toarray());x.append((far.sum(1).max(),far.sum(0).max()))
+say('implied effects beyond distance s=0,...,6, rho=0.5: row sums',[round(float(q[0]),4) for q in x],'column sums',[round(float(q[1]),4) for q in x])
 (ROOT/'results/check_theory7.txt').write_text('\n'.join(out)+'\n')

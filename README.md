@@ -34,7 +34,7 @@ python check_theory3.py          # Theorem 3
 python check_theory4.py          # Theorem 6: simulated and limit distributions
 python check_theory5.py          # Propositions 2 and 5, variance bound for kernels
 python check_theory6.py          # unequal probabilities; Theorem 4(iv), Propositions 4 and 5
-python check_theory7.py          # equality in Theorem 4(iv), norm of the overlap kernel, Proposition 5(iii) with fixed coefficients
+python check_theory7.py          # equality in Theorem 4(iv), norm of the overlap kernel, Proposition 5(iii) with fixed coefficients, expectation of (11), decline of implied effects with distance
 python make_tables.py            # tables, numbers and Figure S.1
 ```
 
