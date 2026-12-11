@@ -3,20 +3,21 @@ import json
 from models import *
 import matplotlib;matplotlib.use('Agg');import matplotlib.pyplot as plt
 O=ROOT/'output';J=lambda f:json.load(open(ROOT/f'results/{f}.json'))
-R=J('mc1_estimands');Q=J('mc3_qml');M={k:J('mc2_'+k) for k in('rgg400','rgg1600','county')};M5={k:J('mc5_'+k) for k in M}
+R=J('mc1_estimands');Q=J('mc3_qml');M={k:J('mc2_'+k) for k in('rgg400','rgg1600','county')};M5={k:J('mc5_'+k) for k in M};M6={k:J('mc6_'+k) for k in(*M,'reg3000')}
 L=dict(none='No spillovers',sar='SAR',own=r'Unequal $g_i$',het=r'Unequal $\beta_i$',nonl='Nonlinear response',sdm='SDM',local="Neighbours' treatments",thres='Threshold')
 PN=dict(rgg400='$n=400$',rgg1600='$n=1{,}600$',county='Contiguity network')
 f2=lambda x:(f'{x:.2f}' if abs(x)>.005 else '0.00').replace('-','$-$');pc=lambda x:f'{100*x:.1f}';f3s=lambda x:(f'{x:.3f}' if abs(x)>=.0005 else '0.000').replace('-','$-$')
 N={};res=R
 N['NownATI'],N['NownATE']=f2(res['own']['spec']['sarW']['lp'][1]),f2(res['own']['ate'])
 # estimands
-X=J('exact_effects');l=[];dash='---'
+X=J('exact_effects');l=[];lD=[];dash='---'
 for m in L:
     r=res[m];s=r['spec'];x=X.get(m);ok=x is not None and m!='thres'
-    c=[f2(r['ade']),f2(r['ate']),f2(s['sarW']['th'][0]),f3s(s['sarW']['lp'][0]-r['ade']),f3s(x['bound_direct']) if x else dash,f2(s['sarW']['lp'][1])]+([f2(x['total_K'][1]),f2(x['total_K'][2])] if ok else [dash]*2)+[f2(s['sarA']['th'][0]),f2(s['sarA']['lp'][1])]
+    lD.append(L[m]+'&'+'&'.join([f2(s['sarW']['th'][0]),f3s(s['sarW']['lp'][0]-r['ade']),f3s(x['bound_direct']) if x else dash,f2(r['ate']),f2(s['sarW']['lp'][1])]+([f2(x['total_K'][1]),f2(x['total_K'][2])] if ok else [dash]*2))+r'\\')
+    c=[f2(r['ade']),f2(r['ate']),f2(s['sarW']['th'][0]),f2(s['sarW']['lp'][1]),f2(s['sarA']['th'][0]),f2(s['sarA']['lp'][1])]
     c+=[f2(s['sdm']['th'][0]),f2(s['sdm']['lp'][1])] if 'sdm' in s else [dash,dash]
     c+=[f2(Q[f'{m}_1']['med'])];l.append(L[m]+'&'+'&'.join(c)+r'\\')
-(O/'tab_est.tex').write_text('\n'.join(l))
+(O/'tab_est.tex').write_text('\n'.join(l));(O/'tab_diff.tex').write_text('\n'.join(lD))
 h=R['het_info'];t=res['thres']['spec'];e=res['het']
 N.update(Nhetmean=f2(h['mean']),Nhetshare=f2(h['share']['rho']),Nhetnumber=f2(h['number']['rho']),Nmoran=f2(Q['moran_1']),Nhetcorrshare=f2(h['share']['corr_deg']),Nhetcorrnumber=f2(h['number']['corr_deg']),
  Nqmlmin=f2(min(Q[f'{m}_1']['med'] for m in L)),Nqmlmax=f2(max(Q[f'{m}_1']['med'] for m in L)),Npairs='9{,}063',Nrep='2{,}200',
@@ -25,11 +26,29 @@ N.update(Nhetmean=f2(h['mean']),Nhetshare=f2(h['share']['rho']),Nhetnumber=f2(h[
 def closed(m,k):x=X[m];return (x['ati']-x['total_K'][k])/(x['ati']-x['ate'])
 for m in('local','sdm','het'):
     for k,w in((1,'one'),(2,'two')):N['Nclosed'+m+w]=f'{100*closed(m,k):.0f}'
+assert N['Nclosedlocalone']==N['Nclosedsdmone']
 bd={m:X[m]['bound_direct'] for m in('own','het','sdm','local')};N['Nboundmax'],N['Nboundown'],N['Ndiffown']=f3s(max(bd.values())),'%.4f'%bd['own'],'%.4f'%X['own']['diff_direct'];N['Nxid'],N['Nxio']='%.3f'%X['xi_half'][0],'%.3f'%X['xi_half'][1]
 print('bound/difference',{m:round(bd[m]/X[m]['diff_direct'],2) for m in bd})
-kn=[X['kernel'][g] for g in('rgg400','rgg1600','county')];rule=[max([x['s'] for x in k['norms'] if x['rms']<=k['n']**.4],default=1) for k in kn];print('rule',rule);assert rule==[1,2,2]
-for a,k in zip(('one','two','three'),kn):N['Nrule'+a]=f"{k['n']**.4:.1f}"
-for i,a in enumerate(('one','two','three')):v=['%.1f'%k['norms'][i]['rms'] for k in kn];N['Nnorm'+a]=f'{v[0]}, {v[1]} and {v[2]}'
+N['Nxidd'],N['Nxiod']=['%.2f'%v for v in X['xi_half_derivative']];N['Nxidse'],N['Nxiose']=['%.3f'%(.06*v) for v in X['xi_half_derivative']]
+# kernels: spectral norms, mean value between neighbours, diagonal of the positive part
+GN=dict(rgg400='Geometric, $n=400$',rgg1600='Geometric, $n=1{,}600$',county='Contiguity, $n=3{,}103$',reg3000='Random, $n=3{,}000$');nn=dict(rgg400=400,rgg1600=1600,county=3103,reg3000=3000)
+to6=lambda v:'%s to %s'%(pc(min(v)),pc(max(v)));kn={g:M6[g]['kernels'] for g in GN};sb={g:max([s for s in(1,2,3) if kn[g][str(s)]['norm']<=nn[g]**.4],default=1) for g in GN};print('rule',sb);assert list(sb.values())==[1,1,2,2];rule=[sb[g] for g in('rgg400','rgg1600','county')]
+(O/'tab_kern.tex').write_text('\n'.join(GN[g]+'&'+'&'.join(['%.1f'%k[str(s)]['ball'] for s in(1,2,3)]+['%.1f'%k[str(s)]['norm'] for s in(1,2,3)]+['%.1f'%(nn[g]**.4),str(sb[g])]+[f2(k[str(s)]['nbr']) for s in(1,2,3)]+[f2(k[str(s)]['pos_diag']) for s in(1,2)])+r'\\' for g,k in kn.items()))
+nb=[f2(kn[g]['2']['nbr']) for g in('rgg400','rgg1600','county')];N['Nnbrtwo']=f'{nb[0]}, {nb[1]} and {nb[2]}';N['Nnbrreg']=f2(kn['reg3000']['2']['nbr'])
+for s,a in(('1','one'),('2','two')):v=[100*(k[s]['pos_diag']**.5-1) for k in kn.values()];N['Nposlen'+a]='%.0f to %.0f'%(min(v),max(v))
+l=[];C6=lambda e,k:pc(e[k]['cov']);L6=lambda e,k:'%.2f'%(e[k]['len']/e['V0']['len'])
+for g,a in(('reg3000','Random network, each unit has four neighbours'),('county','Contiguity network')):
+    l.append((r'\addlinespace ' if l else '')+r'\multicolumn{10}{@{}l}{\emph{'+a+r'}}\\')
+    for b,t in(('const','equal'),('low','s.d. 0.25'),('iid','s.d. 1')):
+        for m in(('sdm','local','thres','nonl') if b=='const' else ('local','thres','nonl')):
+            e=M6[g][b+'|'+m];l.append(L[m]+'&'+t+'&'+'&'.join([C6(e,k) for k in('V0','max2','P1','P2','twoV0')]+[L6(e,k) for k in('max2','P1','P2')])+r'\\')
+(O/'tab_reg.tex').write_text('\n'.join(l))
+M7={g:J('mc7_'+g) for g in('reg3000','county')}
+for g,a in(('reg3000','reg'),('county','cty')):
+    for i,w in((2,'two'),(4,'four')):N['Nshr'+a+w]='%.0f'%(100*M7[g]['share'][i])
+    e=M6[g];N['Nnl'+a+'max'],N['Nnl'+a+'pos'],N['Nnl'+a+'sd']=pc(e['const|nonl']['max2']['cov']),pc(e['const|nonl']['P2']['cov']),'%.3f'%e['const|nonl']['sd']
+    cm=[m for m in('sdm','local','thres')];N['Nov'+a],N['Npo'+a],N['Ndb'+a]=[to6([e['const|'+m][k]['cov'] for m in cm]) for k in('max2','P2','twoV0')]
+    v=[e[k]['exact'] for k in('const|sdm','const|local')];N['Nvr'+a]=' and '.join('%.2f'%(x['K2']/x['var']) for x in v);N['Nvn'+a]=' and '.join('%.2f'%(x['V0']/x['var']) for x in v)
 def dsb(ms):return max(abs(round(100*e[w]['3'],1)-round(100*e[w][str(b)],1)) for g,b in zip(('rgg400','rgg1600','county'),rule) for k in('iid','smooth') for m in ms for w in('wald','ar') for e in[M5[g][k+'|'+m]])
 N['Nsbarchange'],N['Nsbarthres']='%.1f'%dsb([m for m in L if m!='thres']),'%.1f'%dsb(['thres'])
 # coverage and instrument strength

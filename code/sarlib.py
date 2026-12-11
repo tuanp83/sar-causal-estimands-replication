@@ -14,6 +14,14 @@ def rgg(n,deg,rng):
     z=rng.random((n,2));t=cKDTree(z);r=np.sqrt(deg/(np.pi*n));P=np.array(list(t.query_pairs(r)))
     _,nn=t.query(z,2);iso=np.setdiff1d(np.arange(n),P.ravel());P=np.vstack([P]+[np.c_[iso,nn[iso,1]]])
     A=sp.csr_matrix((np.ones(len(P)),(P[:,0],P[:,1])),shape=(n,n));return ((A+A.T)>0).astype(float).tocsr()
+def regular(n,k,rng):
+    """Simple random k-regular graph: configuration model; loops and multiple edges are removed by random switches."""
+    E=rng.permutation(np.repeat(np.arange(n),k)).reshape(-1,2)
+    while True:
+        c=E.min(1)*n+E.max(1);_,f=np.unique(c,return_index=True);bad=np.ones(len(E),bool);bad[f]=False;bad|=E[:,0]==E[:,1]
+        if not bad.any():break
+        for i in np.flatnonzero(bad):j=rng.integers(len(E));E[i,1],E[j,1]=E[j,1],E[i,1]
+    A=sp.csr_matrix((np.ones(len(E)),(E[:,0],E[:,1])),shape=(n,n));return (A+A.T).tocsr()
 def counties():
     """Queen contiguity of U.S. counties (neighbour list e80_queen in the R package spData); counties without neighbours dropped."""
     import csv
@@ -29,6 +37,9 @@ def ball(A,b):
 def kernel(A,b):
     """K_jk=|N_b(j) n N_b(k)|/sqrt(|N_b(j)||N_b(k)|); positive semidefinite, unit diagonal. b=0: identity."""
     B=ball(A,b);d=sp.diags(1/np.sqrt(np.asarray(B.sum(1)).ravel()));return (d@B@B.T@d).tocsr()
+def positive(A,b):
+    """Factor F of the positive semidefinite part F F' of the indicator matrix of pairs within distance b."""
+    l,U=np.linalg.eigh(ball(A,b).toarray());k=l>1e-9;return U[:,k]*np.sqrt(l[k])
 def tsls(Y,D,p,W,C,H,kern,v=None):
     """Y on const, WY, C_l D; instruments C_l Dt, H_m Dt. Returns estimates, J parts, influence psi (n x k)."""
     n=len(Y);Dt=D-p;Am=C+H;dm=lambda a:a-a.mean(0)

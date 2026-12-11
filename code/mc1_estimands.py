@@ -1,4 +1,4 @@
-"""Table 1: estimands of SAR and SDM by 2SLS for seven outcome models on the county map (n=3,103, p=1/2)."""
+"""Tables 1 and 2: estimands of SAR and SDM by 2SLS for seven outcome models on the county map (n=3,103, p=1/2)."""
 import json
 from concurrent.futures import ProcessPoolExecutor
 from models import *

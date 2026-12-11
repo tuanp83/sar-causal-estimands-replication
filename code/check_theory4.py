@@ -1,4 +1,4 @@
-"""Theorem 7: distribution of rho-hat, t, F and AR when treatment effects are n^(-1/2) times those of a misspecified model,
+"""Theorem 6: distribution of rho-hat, t, F and AR when treatment effects are n^(-1/2) times those of a misspecified model,
 compared with draws from the stated limit. Output: results/check_theory4.txt"""
 from models import *
 P=.5;v=P*(1-P);CR=3.841459;out=[]

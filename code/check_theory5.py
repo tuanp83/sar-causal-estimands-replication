@@ -1,11 +1,11 @@
-"""Checks of Proposition 3 (bound and its attainment), of the linear representation of the corrected total effect
-(Proposition 8), of unbiasedness for fixed coefficients, and of the variance bound with the root-mean-square norm of K."""
+"""Checks of Proposition 2 (bound and its attainment), of the linear representation of the corrected total effect
+(Proposition 5), of unbiasedness for fixed coefficients, and of the variance bound with the root-mean-square row sum of K, which is at most its spectral norm."""
 from models import *
 rng=np.random.default_rng(1);f=lambda a,b:float((a*b).sum())
 def parts(X):d=np.diag(np.diag(X));return d,X-d
 def resid(X,H):
     B=np.column_stack([h.ravel() for h in H]);return X-(B@np.linalg.lstsq(B,X.ravel(),rcond=None)[0]).reshape(X.shape)
-A=rgg(150,5,rng);W=rownorm(A).toarray();n=len(W);I=np.eye(n);W2=W@W;W2-=np.diag(np.diag(W2));print('--- bound of Proposition 3: value, bound')
+A=rgg(150,5,rng);W=rownorm(A).toarray();n=len(W);I=np.eye(n);W2=W@W;W2-=np.diag(np.diag(W2));print('--- bound of Proposition 2: value, bound')
 for nm,B,H in(('SAR',[I],W),('SDM',[I,W],W2)):
     for tag,M in(('direct',I),('unit and neighbours',I+A.toarray())):
         rho=.45;th=[1.,.2][:len(B)];S0=np.linalg.inv(I-rho*W);Hs=B+[H];X=resid(S0.T@M,Hs);Xd,Xo=parts(X);nr=lambda a:f(a,a)**.5
