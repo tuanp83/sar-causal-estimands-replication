@@ -41,7 +41,10 @@ def job(a):
         row+=[n*(gy-t*gw)**2/(x[0,0]-2*t*x[0,1]+t*t*x[1,1]) for x in VV]+[n*gw**2/x[1,1] for x in VV]
         st=[quad(gy,gw,x,n) for x in VV]
         for x in st:row+=[x[0],x[2]-x[1] if x[0] else np.inf]
-        b=all(x[0] for x in st);row+=[b,max(x[2] for x in st)-min(x[1] for x in st) if b else np.inf];o.append(row)
+        b=all(x[0] for x in st);row+=[b,max(x[2] for x in st)-min(x[1] for x in st) if b else np.inf]
+        for k in SS:                                                     # union of the sets for s<=k
+            b=all(x[0] for x in st[:k+1]);row+=[b,max(x[2] for x in st[:k+1])-min(x[1] for x in st[:k+1]) if b else np.inf]
+        o.append(row)
         py,pw=moments(Y,D,P,W,sp_['sarWW'][0],HT['sarWW']);J.append([jcue2(py,pw,f) for f in F])
         Yc=Y-Y.mean();e=[abs(rho)<.99]
         u=splu(sp.csc_matrix(I-rho*W)).solve(r['e']);u=u-u.mean()
@@ -78,6 +81,8 @@ if __name__=='__main__':
         e=dict(th=t,R=len(X),sd=float(X[:,0].std()),cov=[float((er<=1.959964*s).mean()) for s in(*se.T,mx)],wlen=[float(2*1.959964*np.median(s)) for s in(*se.T,mx)],
             ar=[float((X[:,7+i]<=CR).mean()) for i in range(4)]+[float((X[:,7:11].min(1)<=CR).mean())],F=[float(np.median(X[:,11+i])) for i in range(4)],Flow=float((X[:,11]<10).mean()),
             bounded=[float(X[:,15+2*i].mean()) for i in range(5)],arlen=[float(np.median(X[:,16+2*i])) for i in range(5)],J=[float((chi2.sf(Jv[:,i],1)<.05).mean()) for i in range(4)]+[float((chi2.sf(Jv.min(1),1)<.05).mean())])
+        # maximum over the kernels with s<=b, b=0,...,3
+        e['max']={b:dict(wald=float((er<=1.959964*se[:,2:3+b].max(1)).mean()),wlen=float(2*1.959964*np.median(se[:,2:3+b].max(1))),ar=float((X[:,7:8+b].min(1)<=CR).mean()),bounded=float(X[:,25+2*b].mean()),arlen=float(np.median(X[:,26+2*b]))) for b in SS}
         ok=E[:,0]==1;e['share_ok']=float(ok.mean());e['M']=[]
         for i in range(2):
             c=E[:,1+12*i:13+12*i];k=c[ok] if ok.mean()>.5 else None;d=dict(true=eff[i],design=dict(mean=float(c[:,2].mean()),sd=float(c[:,2].std())))

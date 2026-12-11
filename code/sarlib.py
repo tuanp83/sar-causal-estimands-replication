@@ -1,6 +1,6 @@
 """SAR/SDM by 2SLS in a randomized experiment: estimands, shock-level inference, tests.
 Design: D_j independent Bernoulli(p). Notation follows the paper: instruments A_m Dt, Dt = D-p."""
-import numpy as np, scipy.sparse as sp, pathlib
+import numpy as np, scipy.sparse as sp, scipy.sparse.linalg, pathlib
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 for _d in (ROOT/'results',ROOT/'output'):_d.mkdir(exist_ok=True)
 def rownorm(A):
@@ -37,6 +37,9 @@ def ball(A,b):
 def kernel(A,b):
     """K_jk=|N_b(j) n N_b(k)|/sqrt(|N_b(j)||N_b(k)|); positive semidefinite, unit diagonal. b=0: identity."""
     B=ball(A,b);d=sp.diags(1/np.sqrt(np.asarray(B.sum(1)).ravel()));return (d@B@B.T@d).tocsr()
+def radius(A,smax=3):
+    """Rule for the largest radius: the largest s<=smax with spectral norm of K^[s] at most n^(2/5), and at least one."""
+    return max([s for s in range(1,smax+1) if sp.linalg.eigsh(kernel(A,s),1,return_eigenvectors=False)[0]<=A.shape[0]**.4],default=1)
 def positive(A,b):
     """Factor F of the positive semidefinite part F F' of the indicator matrix of pairs within distance b."""
     l,U=np.linalg.eigh(ball(A,b).toarray());k=l>1e-9;return U[:,k]*np.sqrt(l[k])

@@ -50,6 +50,8 @@ for g,a in(('reg3000','reg'),('county','cty')):
     cm=[m for m in('sdm','local','thres')];N['Nov'+a],N['Npo'+a],N['Ndb'+a]=[to6([e['const|'+m][k]['cov'] for m in cm]) for k in('max2','P2','twoV0')]
     v=[e[k]['exact'] for k in('const|sdm','const|local')];N['Nvr'+a]=' and '.join('%.2f'%(x['K2']/x['var']) for x in v);N['Nvn'+a]=' and '.join('%.2f'%(x['V0']/x['var']) for x in v)
 def dsb(ms):return max(abs(round(100*e[w]['3'],1)-round(100*e[w][str(b)],1)) for g,b in zip(('rgg400','rgg1600','county'),rule) for k in('iid','smooth') for m in ms for w in('wald','ar') for e in[M5[g][k+'|'+m]])
+# all tables use the radius sb[g] given by the rule; mx: results with the maximum over s<=sb[g]
+mx=lambda g,e:e['max'][str(sb[g])];sg=lambda g:str(sb[g])
 N['Nsbarchange'],N['Nsbarthres']='%.1f'%dsb([m for m in L if m!='thres']),'%.1f'%dsb(['thres'])
 # coverage and instrument strength
 key=lambda m,c:('smooth' if c else 'iid')+'|'+m
@@ -61,39 +63,41 @@ for g,D in M.items():
     for m in L:
         c=[];c2=[]
         for k in(0,1):
-            e=D[key(m,k)];c+=[pc(e['cov'][i]) for i in(0,1,2,6)]+[pc(e['ar'][0]),pc(e['ar'][4])]
-            c2+=[f"{e['F'][0]:.1f}",f"{100*e['Flow']:.0f}",ln(e['wlen'][6]),ln(e['arlen'][4]),pc(100*(1-e['bounded'][4])/100)]
+            e=D[key(m,k)];c+=[pc(e['cov'][i]) for i in(0,1,2)]+[pc(mx(g,e)['wald']),pc(e['ar'][0]),pc(mx(g,e)['ar'])]
+            c2+=[f"{e['F'][0]:.1f}",f"{100*e['Flow']:.0f}",ln(mx(g,e)['wlen']),ln(mx(g,e)['arlen']),pc(1-mx(g,e)['bounded'])]
         l.append(L[m]+'&'+'&'.join(c)+r'\\');l2.append(L[m]+'&'+'&'.join(c2)+r'\\')
 (O/'tab_cov.tex').write_text('\n'.join(l));(O/'tab_weak.tex').write_text('\n'.join(l2))
 rng=lambda v:(pc(min(v)),pc(max(v)));S=lambda g,k:[M[g][key(m,k)] for m in L];to=lambda v:'%s to %s'%rng(v)
-N['NcovARmin'],N['NcovARmax']=rng([s['ar'][4] for g in M for k in(0,1) for s in S(g,k)])
+N['NcovARmin'],N['NcovARmax']=rng([mx(g,s)['ar'] for g in M for k in(0,1) for s in S(g,k)])
 N['Nconvmin'],N['Nconvmax']=rng([s['cov'][i] for g in M for s in S(g,1) for i in(0,1)])
-N['Nindmin'],N['Nindmax']=rng([s['cov'][i] for g in M for s in S(g,0) for i in(0,1,2,6)])
-for g,a in(('county','Nshockcounty'),('rgg1600','Nshockmid'),('rgg400','Nshocksmall')):N[a]=to([s['cov'][6] for s in S(g,1)])
-N['Nshocksmallnt']=to([M['rgg400'][key(m,1)]['cov'][6] for m in L if m!='thres'])
-for i,a in enumerate(('zero','one','two','three','max')):
+N['Nindmin'],N['Nindmax']=rng([c for g in M for s in S(g,0) for c in(*s['cov'][:3],mx(g,s)['wald'])])
+for g,a in(('county','Nshockcounty'),('rgg1600','Nshockmid'),('rgg400','Nshocksmall')):N[a]=to([mx(g,s)['wald'] for s in S(g,1)])
+N['Nshocksmallnt']=to([mx('rgg400',M['rgg400'][key(m,1)])['wald'] for m in L if m!='thres'])
+N['Nkmax'],N['Nksmax']=[pc(mx(g,M[g][key('thres',1)])['ar']) for g in('county','rgg400')]
+N['Nkmaxthree'],N['Nksmaxthree']=[pc(M[g][key('thres',1)]['max']['3']['ar']) for g in('county','rgg400')]
+for i,a in enumerate(('zero','one','two','three')):
     N['Nk'+a]=pc(M['county'][key('thres',1)]['ar'][i]);N['Nks'+a]=pc(M['rgg400'][key('thres',1)]['ar'][i])
 nt=[m for m in L if m!='thres'];md=lambda g,k,ms=nt:[M[g][key(m,k)]['F'][0] for m in ms];fr=lambda v:'%.0f to %.0f'%(min(v),max(v))
 N['NFcountyind'],N['NFcountycorr']=fr(md('county',0)),fr(md('county',1));v=md('rgg400',1);N['NFsmallcorr']='%.1f to %.1f'%(min(v),max(v))
 N['NFmidcorr']=fr(md('rgg1600',1));N['NFsmallind']=fr(md('rgg400',0));N['NFthressmall']='%.1f'%M['rgg400'][key('thres',1)]['F'][0];N['NFthrescounty']='%.0f'%M['county'][key('thres',1)]['F'][0]
-v=[1-M['rgg400'][key(m,1)]['bounded'][4] for m in nt];N['Nunbsmall']='%.0f to %.0f'%(100*min(v),100*max(v));v=[1-M['rgg400'][key(m,1)]['bounded'][0] for m in nt];N['Nunbsmallzero']='%.0f to %.0f'%(100*min(v),100*max(v))
-v=[1-M[g][key(m,k)]['bounded'][4] for g in M for k in(0,1) for m in L if not(g=='rgg400' and k)];N['Nunbothermax']=pc(max(v))
+v=[1-mx('rgg400',M['rgg400'][key(m,1)])['bounded'] for m in nt];N['Nunbsmall']='%.0f to %.0f'%(100*min(v),100*max(v));v=[1-M['rgg400'][key(m,1)]['bounded'][0] for m in nt];N['Nunbsmallzero']='%.0f to %.0f'%(100*min(v),100*max(v))
+v=[1-mx(g,M[g][key(m,k)])['bounded'] for g in M for k in(0,1) for m in L if not(g=='rgg400' and k)];N['Nunbothermax']=pc(max(v))
 # ratio of the length of the interval with the maximum over kernels to the one with s=0; length of AR relative to Wald, contiguity
-v=[s['wlen'][6]/s['wlen'][2] for g in M for k in(0,1) for s in S(g,k)];N['Nmaxlen']='%.0f to %.0f'%(100*min(v)-100,100*max(v)-100)
-v=[[round(s['arlen'][4],2)/round(s['wlen'][6],2) for s in S('county',k)] for k in(0,1)];N['NARwald']='%.0f'%(100*max(v[1])-100);N['NARwaldind']='%.0f'%(100*max(v[0])-100);print('AR/Wald',[(min(x),max(x)) for x in v])
+v=[mx(g,s)['wlen']/s['wlen'][2] for g in M for k in(0,1) for s in S(g,k)];N['Nmaxlen']='%.0f to %.0f'%(100*min(v)-100,100*max(v)-100)
+v=[[round(mx('county',s)['arlen'],2)/round(mx('county',s)['wlen'],2) for s in S('county',k)] for k in(0,1)];N['NARwald']='%.0f'%(100*max(v[1])-100);N['NARwaldind']='%.0f'%(100*max(v[0])-100);print('AR/Wald',[(min(x),max(x)) for x in v])
 # tests
 def rej(g,m,k,w):
     e=M[g][key(m,k)]
-    if w=='J':return pc(e['J'][2])
+    if w=='J':return pc(e['J'][sb[g]])
     e=M5[g][key(m,k)]
-    return pc(e['trimmed'] if w=='O' else e['comparison'][0]['rej'])
+    return pc(e['trimmed'] if w=='O' else e['comparison'][0]['rej_s'][sg(g)])
 l=[L[m]+'&'+'&'.join(rej(g,m,k,w) for w,kk in(('J',(0,1)),('I',(0,1)),('O',(1,))) for g in PN for k in kk)+r'\\' for m in L];(O/'tab_test.tex').write_text('\n'.join(l))
-N['NJsizemin'],N['NJsizemax']=rng([M[g][key(m,k)]['J'][2] for g in M for m in('none','sar','own') for k in(0,1)]);cr=lambda g,m,k:M5[g][key(m,k)]['comparison'][0]['rej'];N['NIsizemin'],N['NIsizemax']=rng([cr(g,m,k) for g in M for m in('none','sar') for k in(0,1)])
-big=('rgg1600','county');jr=lambda ms,gs:to([M[g][key(m,k)]['J'][2] for g in gs for m in ms for k in(0,1)]);ir=lambda m,gs,ks:to([cr(g,m,k) for g in gs for k in ks])
-N['NJthres']=rng([M[g][key('thres',k)]['J'][2] for g in big for k in(0,1)])[0];N['NJcontsmall'],N['NJcontbig'],N['NJhet']=jr(('sdm','local'),('rgg400',)),jr(('sdm','local'),big),jr(('het',),M)
+N['NJsizemin'],N['NJsizemax']=rng([M[g][key(m,k)]['J'][sb[g]] for g in M for m in('none','sar','own') for k in(0,1)]);cr=lambda g,m,k:M5[g][key(m,k)]['comparison'][0]['rej_s'][sg(g)];N['NIsizemin'],N['NIsizemax']=rng([cr(g,m,k) for g in M for m in('none','sar') for k in(0,1)])
+big=('rgg1600','county');jr=lambda ms,gs:to([M[g][key(m,k)]['J'][sb[g]] for g in gs for m in ms for k in(0,1)]);ir=lambda m,gs,ks:to([cr(g,m,k) for g in gs for k in ks])
+N['NJthres']=rng([M[g][key('thres',k)]['J'][sb[g]] for g in big for k in(0,1)])[0];N['NJcontsmall'],N['NJcontbig'],N['NJhet']=jr(('sdm','local'),('rgg400',)),jr(('sdm','local'),big),jr(('het',),M)
 N['NIhetind'],N['NIhetcorr'],N['NIhetsmall'],N['NIown']=ir('het',big,(0,)),ir('het',big,(1,)),ir('het',('rgg400',),(0,1)),pc(cr('county','own',0))
 N['Ndeltaown'],N['Ndeltahet']='%.2f'%X['own']['delta_nb'],f2(X['het']['delta_nb'])
-om=lambda gs,ks,ms:[M5[g][key(m,k)]['trimmed'] for g in gs for k in ks for m in ms];N['Nselsize']='%.1f'%max(abs(round(100*c['rej'],1)-round(100*c['rej_ok'],1)) for g in M for k in(0,1) for m in nt for c in[M5[g][key(m,k)]['comparison'][0]])
+om=lambda gs,ks,ms:[M5[g][key(m,k)]['trimmed'] for g in gs for k in ks for m in ms];N['Nselsize']='%.1f'%max(abs(round(100*c['rej_s'][sg(g)],1)-round(100*c['rej_ok_s'][sg(g)],1)) for g in M for k in(0,1) for m in nt for c in[M5[g][key(m,k)]['comparison'][0]])
 N['Nomsmall']=to(om(('rgg400',),(1,),nt));N['Nomrest']=pc(max(om(big,(0,1),nt)+om(('rgg400',),(0,),nt)));N['Nomind']=pc(max(om(M,(0,),nt)));N['Nomthres']=to(om(M,(0,1),('thres',)))
 # estimates of effects: all samples, rho trimmed
 l=[];f3=lambda x:f'{x:.2f}';sd3=lambda x:f'{x:.3f}' if x<10 else f'{x:.1f}';E5=lambda g,m,k,w:M5[g][key(m,k)]['effects'][w][0]
@@ -102,32 +106,35 @@ for g in('county','rgg400'):
     for m in nt:
         tr=[M5[g][key(m,k)]['eff'][0] for k in(0,1)];c=[f3(tr[0]) if m!='nonl' else f3(tr[0])+'/'+f3(tr[1])]
         for k in(0,1):
-            d,t,x=[E5(g,m,k,w) for w in('design','tsls','fixed')];c+=[sd3(d['sd']),f3(t['imp_mean']),sd3(t['imp_sd']),f3(t['mean']),sd3(t['sd']),pc(t['cov']['3']),sd3(x['sd']),pc(x['cov']['3'])]
+            d,t,x=[E5(g,m,k,w) for w in('design','tsls','fixed')];c+=[sd3(d['sd']),f3(t['imp_mean']),sd3(t['imp_sd']),f3(t['mean']),sd3(t['sd']),pc(t['cov'][sg(g)]),sd3(x['sd']),pc(x['cov'][sg(g)])]
         l.append(L[m]+'&'+'&'.join(c)+r'\\')
 (O/'tab_assist.tex').write_text('\n'.join(l))
 rd=lambda x:float(sd3(x));red=lambda g,k,w:[100*(1-rd(E5(g,m,k,w)['sd'])/rd(E5(g,m,k,'design')['sd'])) for m in nt];ft=lambda v:'%.0f to %.0f'%(min(v),max(v))
 N['Nsaveind'],N['Nsavecorr'],N['Nfixgain']=ft(red('county',0,'tsls')),ft(red('county',1,'tsls')),ft(red('rgg400',1,'fixed'))
 print('reductions',red('county',0,'tsls'),red('county',1,'tsls'),red('rgg400',1,'fixed'));print('fixed relative to 2SLS s.d., contiguity',[round(E5('county',m,k,'fixed')['sd']/E5('county',m,k,'tsls')['sd'],3) for k in(0,1) for m in nt])
 N['Nfixbias']='%.2f'%max(abs(E5(g,m,k,w)['mean']-M5[g][key(m,k)]['eff'][0]) for g in('county','rgg400') for k in(0,1) for m in nt for w in('design','fixed'))
-N['Nasscov']=to([E5(g,m,k,'tsls')['cov']['3'] for g in big for k in(0,1) for m in nt])
-w=[E5('rgg400',m,1,'tsls') for m in nt];N['Nimpweak']='%.2f to %.2f'%(min(x['imp_mean'] for x in w),max(x['imp_mean'] for x in w));N['Nimpweaksd']='%.1f'%max(x['imp_sd'] for x in w);N['Nfixcovweak']=to([E5('rgg400',m,1,'fixed')['cov']['3'] for m in nt])
+N['Nasscov']=to([E5(g,m,k,'tsls')['cov'][sg(g)] for g in big for k in(0,1) for m in nt])
+w=[E5('rgg400',m,1,'tsls') for m in nt];N['Nimpweak']='%.2f to %.2f'%(min(x['imp_mean'] for x in w),max(x['imp_mean'] for x in w));N['Nimpweaksd']='%.1f'%max(x['imp_sd'] for x in w);N['Nfixcovweak']=to([E5('rgg400',m,1,'fixed')['cov'][sg('rgg400')] for m in nt])
 e=E5('county','het',0,'tsls');N['Nimphet'],N['Ntruehet']=f3(e['imp_mean']),f3(M5['county'][key('het',0)]['eff'][0])
 e=[E5('rgg400','none',1,w) for w in('tsls','design','fixed')];N['Nselass'],N['Nseldes']=f3(e[0]['mean']),f3(e[1]['mean']);N['Nselassok'],N['Nseldesok'],N['Nselfixok']=[f3(x['mean_ok']) for x in e]
 # total effects, contiguity network
+cb=sg('county')
 l=[];T5=lambda g,m,k:M5[g][key(m,k)]
 for k,a in((0,'Independent $a_i$'),(1,'Spatially correlated $a_i$')):
     l.append((r'\addlinespace ' if l else '')+r'\multicolumn{16}{@{}l}{\emph{'+a+r'}}\\')
     for m in nt:
-        e=T5('county',m,k);i=e['implied_total'];c=[f3(e['ate']),f3(e['ati'])]+[f3(t['tau']) for t in e['total']]+[f3(i['mean']),f3(i['sd']),pc(i['cov_ate'])]
-        for t in e['total']:c+=[f3(t['mean']),f3(t['sd']),pc(t['cov_tau']['3']),pc(t['cov_ate'])]
+        e=T5('county',m,k);i=e['implied_total'];c=[f3(e['ate']),f3(e['ati'])]+[f3(t['tau']) for t in e['total']]+[f3(i['mean']),f3(i['sd']),pc(i['cov_ate_max'][cb])]
+        for t in e['total']:c+=[f3(t['mean']),f3(t['sd']),pc(t['cov_tau'][cb]),pc(t['cov_ate_max'][cb])]
         l.append(L[m]+'&'+'&'.join(c)+r'\\')
 (O/'tab_total.tex').write_text('\n'.join(l))
-N['Ntotcov']=to([t['cov_tau']['3'] for k in(0,1) for m in nt for t in T5('county',m,k)['total']]);N['Nimpcovmin']=pc(min(T5('county',m,k)['implied_total']['cov_ate'] for k in(0,1) for m in nt))
-N['Ntotonemin'],N['Ntottwomin']=[pc(min(T5('county',m,k)['total'][i]['cov_ate'] for k in(0,1) for m in nt)) for i in(0,1)]
-e=T5('county','local',0);N['Nimpcovlocal'],N['Ntotonelocal'],N['Ntottwolocal']=pc(e['implied_total']['cov_ate']),pc(e['total'][0]['cov_ate']),pc(e['total'][1]['cov_ate'])
+N['Ntotcov']=to([t['cov_tau'][cb] for k in(0,1) for m in nt for t in T5('county',m,k)['total']]);N['Nimpcovmin']=pc(min(T5('county',m,k)['implied_total']['cov_ate_max'][cb] for k in(0,1) for m in nt))
+N['Ntotonemin'],N['Ntottwomin']=[pc(min(T5('county',m,k)['total'][i]['cov_ate_max'][cb] for k in(0,1) for m in nt)) for i in(0,1)]
+e=T5('county','local',0);N['Nimpcovlocal'],N['Ntotonelocal'],N['Ntottwolocal']=pc(e['implied_total']['cov_ate_max'][cb]),pc(e['total'][0]['cov_ate_max'][cb]),pc(e['total'][1]['cov_ate_max'][cb])
 for k,a in((0,'Ntotsdind'),(1,'Ntotsdcorr')):v=[round(T5('county',m,k)['total'][1]['sd'],2)/round(T5('county',m,k)['implied_total']['sd'],2) for m in nt];N[a]='%.1f to %.1f'%(min(v),max(v))
 N['Ntotweak']='%.1f'%max(T5('rgg400',m,1)['total'][0]['sd'] for m in nt)
-for g in M:print(g,'total cov tau',to([t['cov_tau']['3'] for k in(0,1) for m in nt for t in T5(g,m,k)['total']]))
+d1=lambda a,b:abs(round(100*a,1)-round(100*b,1))     # sensitivity of Tables 7 and 8 to the radius 3
+N['Nsbareff']='%.1f'%max([d1(E5(g,m,k,w)['cov']['3'],E5(g,m,k,w)['cov'][sg(g)]) for g in('county','rgg400') for m in nt for k in(0,1) for w in('tsls','fixed')]+[d1(t[c]['3'],t[c][cb]) for m in nt for k in(0,1) for t in T5('county',m,k)['total'] for c in('cov_tau','cov_ate_max')]+[d1(x['3'],x[cb]) for m in nt for k in(0,1) for x in[T5('county',m,k)['implied_total']['cov_ate_max']]])
+for g in M:print(g,'total cov tau',to([t['cov_tau'][sg(g)] for k in(0,1) for m in nt for t in T5(g,m,k)['total']]))
 # power of J
 W4=J('mc4_power');l=[]
 for g in PN:

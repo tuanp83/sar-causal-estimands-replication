@@ -59,11 +59,12 @@ if __name__=='__main__':
             E=[]
             for i in range(2):
                 im=take(1)[:,0];as_=take(1)[:,0];s=take(4);tr=ex_['eff'][i]
-                E.append(dict(imp_mean=float(im.mean()),imp_sd=float(im.std()),mean=float(as_.mean()),sd=float(as_.std()),med=float(np.median(as_)),cov={b:c95(as_,mm(s,b),tr) for b in(0,2,3)},mean_ok=float(as_[ok].mean()),sd_ok=float(as_[ok].std()),cov_ok=c95(as_[ok],mm(s,3)[ok],tr)))
+                E.append(dict(imp_mean=float(im.mean()),imp_sd=float(im.std()),mean=float(as_.mean()),sd=float(as_.std()),med=float(np.median(as_)),cov={b:c95(as_,mm(s,b),tr) for b in SS},mean_ok=float(as_[ok].mean()),sd_ok=float(as_[ok].std()),cov_ok=c95(as_[ok],mm(s,3)[ok],tr)))
                 if k=='tsls':
-                    d=take(1)[:,0];s=take(4);rj=abs(d)>1.959964*s[:,2];e['comparison'].append(dict(delta=tr-(ex_['ati']-ex_['tau'][i]+tr),rej=float(rj.mean()),rej_ok=float(rj[ok].mean()) if ok.mean()>.5 else None,rej_max=float((abs(d)>1.959964*mm(s,3)).mean())))
-                    a=take(1)[:,0];s=take(4);tau=ex_['tau'][i];e['total'].append(dict(tau=tau,mean=float(a.mean()),med=float(np.median(a)),sd=float(a.std()),se=float(np.median(mm(s,3))),se0=float(np.median(s[:,0])),cov_tau={b:c95(a,mm(s,b),tau) for b in(0,2,3)},cov_ate=c95(a,mm(s,3),ex_['ate'])))
+                    d=take(1)[:,0];s=take(4);rj=abs(d)>1.959964*s[:,2];e['comparison'].append(dict(delta=tr-(ex_['ati']-ex_['tau'][i]+tr),rej=float(rj.mean()),rej_ok=float(rj[ok].mean()) if ok.mean()>.5 else None,rej_max=float((abs(d)>1.959964*mm(s,3)).mean()),
+                        rej_s={b:float((abs(d)>1.959964*s[:,b]).mean()) for b in SS},rej_ok_s={b:float((abs(d)>1.959964*s[:,b])[ok].mean()) if ok.mean()>.5 else None for b in SS}))
+                    a=take(1)[:,0];s=take(4);tau=ex_['tau'][i];e['total'].append(dict(tau=tau,mean=float(a.mean()),med=float(np.median(a)),sd=float(a.std()),se=float(np.median(mm(s,3))),se0=float(np.median(s[:,0])),cov_tau={b:c95(a,mm(s,b),tau) for b in SS},cov_ate=c95(a,mm(s,3),ex_['ate']),cov_ate_max={b:c95(a,mm(s,b),ex_['ate']) for b in SS}))
             e['effects'][k]=E
-            if k=='tsls':a=take(1)[:,0];s=take(4);e['implied_total']=dict(mean=float(a.mean()),med=float(np.median(a)),sd=float(a.std()),cov_ate=c95(a,mm(s,3),ex_['ate']),cov_ati=c95(a,mm(s,3),ex_['ati']))
+            if k=='tsls':a=take(1)[:,0];s=take(4);e['implied_total']=dict(mean=float(a.mean()),med=float(np.median(a)),sd=float(a.std()),cov_ate=c95(a,mm(s,3),ex_['ate']),cov_ate_max={b:c95(a,mm(s,b),ex_['ate']) for b in SS},cov_ati=c95(a,mm(s,3),ex_['ati']))
         assert j==X.shape[1];res[key]=e;print(key,json.dumps(e),flush=True)
     json.dump(res,open(ROOT/f'results/mc5_{name}.json','w'),indent=1)
