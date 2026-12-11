@@ -31,7 +31,7 @@ bd={m:X[m]['bound_direct'] for m in('own','het','sdm','local')};N['Nboundmax'],N
 print('bound/difference',{m:round(bd[m]/X[m]['diff_direct'],2) for m in bd})
 N['Nxidd'],N['Nxiod']=['%.2f'%v for v in X['xi_half_derivative']];N['Nxidse'],N['Nxiose']=['%.3f'%(.06*v) for v in X['xi_half_derivative']]
 # kernels: spectral norms, mean value between neighbours, diagonal of the positive part
-GN=dict(rgg400='Geometric, $n=400$',rgg1600='Geometric, $n=1{,}600$',county='Contiguity, $n=3{,}103$',reg3000='Random, $n=3{,}000$');nn=dict(rgg400=400,rgg1600=1600,county=3103,reg3000=3000)
+GN=dict(rgg400='Geometric 400',rgg1600='Geometric 1{,}600',county='Contiguity',reg3000='Random');nn=dict(rgg400=400,rgg1600=1600,county=3103,reg3000=3000)
 to6=lambda v:'%s to %s'%(pc(min(v)),pc(max(v)));kn={g:M6[g]['kernels'] for g in GN};sb={g:max([s for s in(1,2,3) if kn[g][str(s)]['norm']<=nn[g]**.4],default=1) for g in GN};print('rule',sb);assert list(sb.values())==[1,1,2,2];rule=[sb[g] for g in('rgg400','rgg1600','county')]
 (O/'tab_kern.tex').write_text('\n'.join(GN[g]+'&'+'&'.join(['%.1f'%k[str(s)]['ball'] for s in(1,2,3)]+['%.1f'%k[str(s)]['norm'] for s in(1,2,3)]+['%.1f'%(nn[g]**.4),str(sb[g])]+[f2(k[str(s)]['nbr']) for s in(1,2,3)]+[f2(k[str(s)]['pos_diag']) for s in(1,2)])+r'\\' for g,k in kn.items()))
 nb=[f2(kn[g]['2']['nbr']) for g in('rgg400','rgg1600','county')];N['Nnbrtwo']=f'{nb[0]}, {nb[1]} and {nb[2]}';N['Nnbrreg']=f2(kn['reg3000']['2']['nbr'])
